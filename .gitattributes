@@ -1,0 +1,4 @@
+* text=auto eol=lf
+
+# Installation ZIP (git archive): only the plugin and README.md.
+/.gitattributes export-ignore
