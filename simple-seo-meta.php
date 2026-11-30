@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Simple SEO Meta Tags
  * Description: Легковесный плагин для управления Title, Description и Open Graph без тяжелых SEO-комбайнов.
- * Version: 1.4.0
+ * Version: 1.5.0
  * Author: 4SEO
  * Requires at least: 6.0
  * Requires PHP: 7.4
@@ -17,8 +17,8 @@ if (!defined('ABSPATH')) {
 
 /**
  * Title, meta description, Open Graph and Twitter tags for singular
- * content and the meta description of category archives, without a full
- * SEO plugin.
+ * content, and meta description, canonical, Open Graph and Twitter tags
+ * for category archives, without a full SEO plugin.
  *
  * When another SEO plugin manages these tags (Yoast SEO, Rank Math,
  * All in One SEO, SEOPress, The SEO Framework), this plugin stays out
@@ -225,7 +225,7 @@ final class Simple_SEO_Meta {
      */
     public function output_meta_tags() {
         if (is_category()) {
-            $this->output_category_description();
+            $this->output_category_tags();
             return;
         }
 
@@ -283,6 +283,15 @@ final class Simple_SEO_Meta {
             $tags[] = array('name', 'twitter:image', $image['url']);
         }
 
+        self::print_tags($tags);
+    }
+
+    /**
+     * Prints <meta> tags; tags with an empty value are skipped.
+     *
+     * @param array $tags List of { attribute, key, value }.
+     */
+    private static function print_tags($tags) {
         $url_keys = array('og:url', 'og:image', 'twitter:image');
 
         foreach ($tags as $tag) {
@@ -295,22 +304,107 @@ final class Simple_SEO_Meta {
     }
 
     /**
-     * <meta name="description"> of a category archive: the category's own
-     * Description field, never the parent's. Pages 2, 3 … of the archive
-     * get the suffix " — страница N", so every page has its own text.
-     * An empty field prints no tag (and no lone suffix). Other tags of
-     * archives are not printed by this plugin.
+     * Tags of a category archive page (pages 2, 3 … too):
+     * - meta description: the category's own Description field, never the
+     *   parent's, with " — страница N" from page 2 on; an empty field
+     *   prints no description tags (and no lone suffix);
+     * - canonical: the absolute URL of this very archive page
+     *   (/page/2/ points to itself); WordPress prints no canonical on
+     *   archives, so there is no second one; no rel prev / next;
+     * - Open Graph and Twitter: og:type website, the category name as the
+     *   title (with the same page suffix), the description, this page URL,
+     *   the site logo or icon as the image when there is one.
      */
-    private function output_category_description() {
+    private function output_category_tags() {
         $term = get_queried_object();
         if (!$term instanceof WP_Term) {
             return;
         }
 
-        $description = self::term_description($term, max(1, (int) get_query_var('paged')));
+        $page        = max(1, (int) get_query_var('paged'));
+        $description = self::term_description($term, $page);
+        $url         = self::term_page_url($term, $page);
+        $title       = self::plain_text($term->name) . self::page_suffix($page);
+        $image       = self::site_image();
+
         if ($description !== '') {
             printf('<meta name="description" content="%s">' . "\n", esc_attr($description));
         }
+
+        if ($url !== '') {
+            printf('<link rel="canonical" href="%s">' . "\n", esc_url($url));
+        }
+
+        $tags   = array();
+        $tags[] = array('property', 'og:locale', get_locale());
+        $tags[] = array('property', 'og:type', 'website');
+        $tags[] = array('property', 'og:title', $title);
+        $tags[] = array('property', 'og:description', $description);
+        $tags[] = array('property', 'og:url', $url);
+        $tags[] = array('property', 'og:site_name', get_bloginfo('name'));
+
+        if ($image) {
+            $tags[] = array('property', 'og:image', $image['url']);
+            if ($image['width'] > 0 && $image['height'] > 0) {
+                $tags[] = array('property', 'og:image:width', (string) $image['width']);
+                $tags[] = array('property', 'og:image:height', (string) $image['height']);
+            }
+            if ($image['alt'] !== '') {
+                $tags[] = array('property', 'og:image:alt', $image['alt']);
+            }
+        }
+
+        $tags[] = array('name', 'twitter:card', $image ? self::twitter_card($image) : 'summary');
+        $tags[] = array('name', 'twitter:title', $title);
+        $tags[] = array('name', 'twitter:description', $description);
+        if ($image) {
+            $tags[] = array('name', 'twitter:image', $image['url']);
+        }
+
+        self::print_tags($tags);
+    }
+
+    /**
+     * Absolute URL of a page of a term archive: the term link for page 1,
+     * …/page/N/ (or ?paged=N with plain permalinks) for the others.
+     * Built from the term, so query strings of the request (utm_…) never
+     * get into it.
+     *
+     * @param WP_Term $term Term.
+     * @param int     $page Archive page number (1 = first page).
+     *
+     * @return string '' when the term has no link.
+     */
+    private static function term_page_url($term, $page) {
+        $url = get_term_link($term);
+        if (is_wp_error($url) || !is_string($url)) {
+            return '';
+        }
+
+        if ($page <= 1) {
+            return $url;
+        }
+
+        global $wp_rewrite;
+        if ($wp_rewrite instanceof WP_Rewrite && $wp_rewrite->using_permalinks()) {
+            return trailingslashit($url) . user_trailingslashit($wp_rewrite->pagination_base . '/' . $page, 'paged');
+        }
+
+        return add_query_arg('paged', $page, $url);
+    }
+
+    /**
+     * Suffix of archive pages 2, 3 …: " — страница N"; '' for page 1.
+     *
+     * @param int $page Archive page number.
+     *
+     * @return string
+     */
+    private static function page_suffix($page) {
+        return $page > 1
+            /* translators: %d: archive page number. */
+            ? sprintf(__(' — страница %d', 'simple-seo-meta'), $page)
+            : '';
     }
 
     /**
@@ -332,10 +426,7 @@ final class Simple_SEO_Meta {
             return '';
         }
 
-        $suffix = $page > 1
-            /* translators: %d: archive page number. */
-            ? sprintf(__(' — страница %d', 'simple-seo-meta'), $page)
-            : '';
+        $suffix = self::page_suffix($page);
 
         $description = self::shorten_to_sentence($text, self::DESCRIPTION_LENGTH - mb_strlen($suffix)) . $suffix;
 
@@ -480,21 +571,32 @@ final class Simple_SEO_Meta {
         $image = self::attachment_image((int) get_post_thumbnail_id($post));
 
         if (!$image) {
-            $logo = self::attachment_image((int) get_theme_mod('custom_logo'));
-            $icon = self::attachment_image((int) get_option('site_icon'));
-
-            if ($logo && self::is_large_enough($logo)) {
-                $image = $logo;
-            } elseif ($icon && self::is_large_enough($icon)) {
-                $image = $icon;
-            } else {
-                $image = $logo ? $logo : $icon;
-            }
+            $image = self::site_image();
         }
 
         $image = apply_filters('simple_seo_meta_image', $image, $post);
 
         return is_array($image) && !empty($image['url']) ? $image : null;
+    }
+
+    /**
+     * Fallback preview image of the site: logo (Customizer) when it is at
+     * least 200×200 → site icon when it is → whichever of the two exists.
+     *
+     * @return array|null { url, width, height, alt } or null.
+     */
+    private static function site_image() {
+        $logo = self::attachment_image((int) get_theme_mod('custom_logo'));
+        $icon = self::attachment_image((int) get_option('site_icon'));
+
+        if ($logo && self::is_large_enough($logo)) {
+            return $logo;
+        }
+        if ($icon && self::is_large_enough($icon)) {
+            return $icon;
+        }
+
+        return $logo ? $logo : $icon;
     }
 
     /**

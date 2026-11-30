@@ -5,6 +5,29 @@
 
 Требования: WordPress 6.0+, PHP 7.4+.
 
+## In English
+
+Lightweight WordPress plugin, a companion of
+[AEG for WordPress](https://github.com/myslonim/aeg-for-wordpress).
+Requires WordPress 6.0+ and PHP 7.4+.
+
+- **Title** and **Description** fields for posts and pages; the title goes
+  through `pre_get_document_title`, so the theme prints a single `<title>`.
+- Meta description, Open Graph and Twitter tags for posts and pages, with
+  fallbacks: the excerpt, the AEG lead section or the first paragraphs for
+  the description; the site logo or icon for the image.
+- Category archives: meta description from the category Description field,
+  a self-referencing canonical, Open Graph and Twitter tags; pages 2, 3 …
+  get a page suffix, so every page has its own description.
+- Pauses itself completely while Yoast SEO, Rank Math, All in One SEO,
+  SEOPress or The SEO Framework is active.
+- AEG for WordPress takes the article description from
+  `Simple_SEO_Meta::get_description()`, so the meta description and the
+  Schema.org description match.
+
+The editor interface is in Russian. Bug reports and suggestions:
+[Issues](https://github.com/myslonim/simple-seo-meta/issues).
+
 ## Что делает
 
 - Блок «SEO: Title, Description и OG» в редакторе записей и страниц.
@@ -25,8 +48,18 @@
   160 символов. Длинный текст заканчивается последним целым предложением,
   которое помещается; если не помещается ни одно — обрезка по слову с «…».
   Пустое поле — тега нет
-  (и суффикса без текста тоже). Остальные теги архивов (Open Graph,
-  canonical, Title) плагин не трогает.
+  (и суффикса без текста тоже).
+- Там же, на каждой странице архива рубрики:
+  - `canonical` — абсолютный адрес этой самой страницы (`/page/2/` ссылается
+    на себя, а не на первую страницу); `rel="prev"` / `rel="next"` нет;
+  - `og:locale`, `og:type` = `website`, `og:title` и `twitter:title` —
+    название рубрики (со второй страницы с « — страница N»),
+    `og:description` и `twitter:description` — тот же текст, что
+    в `meta description` (пустое описание — этих тегов нет), `og:url` —
+    адрес страницы, `og:site_name`;
+  - картинка — запасная картинка сайта (логотип или значок, как у записей
+    без миниатюры); нет ни того, ни другого — `og:image` нет;
+  - Title архива плагин не меняет. Метки и другие архивы не обрабатываются.
 - **Запасные значения**, чтобы превью и описание были всегда:
   - описание: поле Description → ручной отрывок → блок AEG «lead»
     (`data-ai-block="lead"`, без заголовков) → первые абзацы текста
@@ -78,6 +111,20 @@ AEG побайтно совпадает с `meta description` (проверка 
 берёт описание из активного SEO-плагина.
 
 ## История версий
+
+### 1.5.0
+- Архивы рубрик: `canonical` на саму страницу архива (и для `/page/2/` …),
+  теги Open Graph и Twitter (название рубрики, описание, адрес страницы,
+  запасная картинка сайта); со второй страницы — « — страница N» в заголовке.
+- Записи и страницы, главная, Title и `meta description` — без изменений.
+- README: раздел на английском.
+- Проверено 2026-11-30 на 4seo.by (без Yoast SEO): на 3 записях, 5 страницах
+  и главной все мета-теги совпадают с 1.4.0 байт в байт; на шести архивах
+  рубрик — один `canonical` на саму страницу (`/category/web-novosti/page/2/`
+  → `/page/2/`), по одному тегу Open Graph и Twitter, описание в них = `meta
+  description`, картинка — значок сайта 500×500 (`summary`); с `?utm_source=`
+  canonical и `og:url` без параметра; рубрика без описания — без тегов
+  описания; Screaming Frog ошибок не нашёл.
 
 ### 1.4.0
 - `meta description` на архивах рубрик из штатного поля «Описание» рубрики
