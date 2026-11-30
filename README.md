@@ -16,9 +16,11 @@ Requires WordPress 6.0+ and PHP 7.4+.
 - Meta description, Open Graph and Twitter tags for posts and pages, with
   fallbacks: the excerpt, the AEG lead section or the first paragraphs for
   the description; the site logo or icon for the image.
-- Category archives: meta description from the category Description field,
-  a self-referencing canonical, Open Graph and Twitter tags; pages 2, 3 …
-  get a page suffix, so every page has its own description.
+- Category and tag archives: meta description from the term Description
+  field, a self-referencing canonical, Open Graph and Twitter tags; pages
+  2, 3 … get a page suffix, so every page has its own description.
+- Author archives are left out of the built-in WordPress sitemap
+  (`wp-sitemap.xml`).
 - Pauses itself completely while Yoast SEO, Rank Math, All in One SEO,
   SEOPress or The SEO Framework is active.
 - AEG for WordPress takes the article description from
@@ -40,8 +42,8 @@ The editor interface is in Russian. Bug reports and suggestions:
   - для записей — `article:published_time`, `article:modified_time`;
   - `og:image` с `og:image:width` / `og:image:height` / `og:image:alt`;
   - `twitter:card`, `twitter:title`, `twitter:description`, `twitter:image`.
-- В `<head>` архива рубрики выводит `meta description` из штатного поля
-  рубрики «Описание»: только своей рубрики, не родительской; без тегов,
+- В `<head>` архива рубрики или метки выводит `meta description` из штатного
+  поля «Описание»: только своей рубрики, не родительской; без тегов,
   шорткодов и лишних пробелов, кавычки убираются, до 160 символов.
   Со второй страницы архива добавляется « — страница N» (описание каждой
   страницы своё): суффикс сохраняется целиком, всё вместе — не длиннее
@@ -49,17 +51,22 @@ The editor interface is in Russian. Bug reports and suggestions:
   которое помещается; если не помещается ни одно — обрезка по слову с «…».
   Пустое поле — тега нет
   (и суффикса без текста тоже).
-- Там же, на каждой странице архива рубрики:
+- Там же, на каждой странице архива рубрики или метки:
   - `canonical` — абсолютный адрес этой самой страницы (`/page/2/` ссылается
     на себя, а не на первую страницу); `rel="prev"` / `rel="next"` нет;
   - `og:locale`, `og:type` = `website`, `og:title` и `twitter:title` —
-    название рубрики (со второй страницы с « — страница N»),
+    название рубрики или метки (со второй страницы с « — страница N»),
     `og:description` и `twitter:description` — тот же текст, что
     в `meta description` (пустое описание — этих тегов нет), `og:url` —
     адрес страницы, `og:site_name`;
   - картинка — запасная картинка сайта (логотип или значок, как у записей
     без миниатюры); нет ни того, ни другого — `og:image` нет;
-  - Title архива плагин не меняет. Метки и другие архивы не обрабатываются.
+  - Title архива плагин не меняет (штатный WordPress: «Название — Сайт»).
+    Архивы авторов, дат и других таксономий не обрабатываются.
+- Встроенная карта сайта WordPress (`wp-sitemap.xml`) — без архивов авторов:
+  на большинстве сайтов у них нет своего содержания, а в адресе видно имя
+  пользователя. Записи, страницы, рубрики и метки в карте остаются (пустые
+  рубрики и метки WordPress в карту не включает).
 - **Запасные значения**, чтобы превью и описание были всегда:
   - описание: поле Description → ручной отрывок → блок AEG «lead»
     (`data-ai-block="lead"`, без заголовков) → первые абзацы текста
@@ -92,7 +99,8 @@ The editor interface is in Russian. Bug reports and suggestions:
 |---|---|
 | `simple_seo_meta_post_types` | типы записей с блоком SEO (по умолчанию `post`, `page`) |
 | `simple_seo_meta_description` | итоговое описание (аргументы: текст, запись, введено ли вручную) |
-| `simple_seo_meta_term_description` | описание архива рубрики (аргументы: текст с суффиксом страницы, рубрика `WP_Term`, номер страницы; `''` — без тега) |
+| `simple_seo_meta_term_description` | описание архива рубрики или метки (аргументы: текст с суффиксом страницы, рубрика или метка `WP_Term`, номер страницы; `''` — без тега) |
+| `simple_seo_meta_sitemap_users` | `true` — оставить архивы авторов во встроенной карте сайта (по умолчанию `false`) |
 | `simple_seo_meta_social_title` | заголовок для соцсетей |
 | `simple_seo_meta_image` | картинка превью (`url`, `width`, `height`, `alt`) |
 | `simple_seo_meta_conflicting_plugin` | имя «конфликтующего» SEO-плагина (`''` — нет) |
@@ -111,6 +119,21 @@ AEG побайтно совпадает с `meta description` (проверка 
 берёт описание из активного SEO-плагина.
 
 ## История версий
+
+### 1.6.0
+- Архивы меток — как архивы рубрик: `meta description` из поля «Описание»
+  метки, `canonical` на саму страницу архива, Open Graph и Twitter, суффикс
+  « — страница N» со второй страницы. Title — штатный WordPress.
+- Встроенная карта сайта WordPress (`wp-sitemap.xml`) — без архивов авторов
+  (фильтр `simple_seo_meta_sitemap_users` возвращает их).
+- Записи, страницы, главная и архивы рубрик — без изменений.
+- Проверено 2026-11-30 на 4seo.by (без Yoast SEO): на 3 записях, 5 страницах,
+  главной и 6 архивах рубрик все мета-теги совпадают с 1.5.0 байт в байт; на
+  8 архивах меток — один `canonical` на себя, по одному тегу Open Graph и
+  Twitter, `meta description` у 4 меток с описанием и нет у 4 без описания;
+  `?utm_source=` в canonical не попадает; в `wp-sitemap.xml` 4 раздела
+  (записи, страницы, рубрики, метки), раздел авторов отвечает 404;
+  Screaming Frog: описания есть у всех рубрик и меток с заполненным полем.
 
 ### 1.5.0
 - Архивы рубрик: `canonical` на саму страницу архива (и для `/page/2/` …),

@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Simple SEO Meta Tags
  * Description: Легковесный плагин для управления Title, Description и Open Graph без тяжелых SEO-комбайнов.
- * Version: 1.5.0
+ * Version: 1.6.0
  * Author: 4SEO
  * Requires at least: 6.0
  * Requires PHP: 7.4
@@ -18,7 +18,8 @@ if (!defined('ABSPATH')) {
 /**
  * Title, meta description, Open Graph and Twitter tags for singular
  * content, and meta description, canonical, Open Graph and Twitter tags
- * for category archives, without a full SEO plugin.
+ * for category and tag archives, without a full SEO plugin. Author
+ * archives are left out of the built-in WordPress sitemap.
  *
  * When another SEO plugin manages these tags (Yoast SEO, Rank Math,
  * All in One SEO, SEOPress, The SEO Framework), this plugin stays out
@@ -58,6 +59,29 @@ final class Simple_SEO_Meta {
 
         // Вывод мета-тегов, Open Graph и Twitter.
         add_action('wp_head', array($this, 'output_meta_tags'), 1);
+
+        // Встроенная карта сайта WordPress (wp-sitemap.xml) — без архивов авторов.
+        add_filter('wp_sitemaps_add_provider', array($this, 'filter_sitemap_provider'), 10, 2);
+    }
+
+    /**
+     * Leaves author archives out of the built-in WordPress sitemap
+     * (wp-sitemap.xml): on most sites they have no content of their own,
+     * and their URLs show the author's user name. Posts, pages, categories
+     * and tags stay. Return true from simple_seo_meta_sitemap_users to keep
+     * the authors.
+     *
+     * @param WP_Sitemaps_Provider|false $provider Sitemap provider.
+     * @param string                     $name     Provider name.
+     *
+     * @return WP_Sitemaps_Provider|false
+     */
+    public function filter_sitemap_provider($provider, $name) {
+        if ('users' === $name && !apply_filters('simple_seo_meta_sitemap_users', false)) {
+            return false;
+        }
+
+        return $provider;
     }
 
     /**
@@ -224,8 +248,8 @@ final class Simple_SEO_Meta {
      * Вывод метатегов, Open Graph и Twitter в head
      */
     public function output_meta_tags() {
-        if (is_category()) {
-            $this->output_category_tags();
+        if (is_category() || is_tag()) {
+            $this->output_term_tags();
             return;
         }
 
@@ -304,18 +328,19 @@ final class Simple_SEO_Meta {
     }
 
     /**
-     * Tags of a category archive page (pages 2, 3 … too):
-     * - meta description: the category's own Description field, never the
-     *   parent's, with " — страница N" from page 2 on; an empty field
-     *   prints no description tags (and no lone suffix);
+     * Tags of a category or tag archive page (pages 2, 3 … too):
+     * - meta description: the term's own Description field (a category
+     *   never takes the parent's), with " — страница N" from page 2 on; an
+     *   empty field prints no description tags (and no lone suffix);
      * - canonical: the absolute URL of this very archive page
      *   (/page/2/ points to itself); WordPress prints no canonical on
      *   archives, so there is no second one; no rel prev / next;
-     * - Open Graph and Twitter: og:type website, the category name as the
+     * - Open Graph and Twitter: og:type website, the term name as the
      *   title (with the same page suffix), the description, this page URL,
      *   the site logo or icon as the image when there is one.
+     * The document <title> stays the WordPress one.
      */
-    private function output_category_tags() {
+    private function output_term_tags() {
         $term = get_queried_object();
         if (!$term instanceof WP_Term) {
             return;
