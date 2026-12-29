@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Simple SEO Meta Tags
  * Description: Легковесный плагин для управления Title, Description и Open Graph без тяжелых SEO-комбайнов.
- * Version: 1.6.0
+ * Version: 1.6.1
  * Author: 4SEO
  * Requires at least: 6.0
  * Requires PHP: 7.4
@@ -206,23 +206,24 @@ final class Simple_SEO_Meta {
             return;
         }
 
-        $fields = array(
-            'simple_seo_title'       => array(self::META_TITLE, 'sanitize_text_field'),
-            'simple_seo_description' => array(self::META_DESCRIPTION, 'sanitize_textarea_field'),
-        );
+        $values = array();
 
-        foreach ($fields as $field => $spec) {
-            if (!isset($_POST[$field])) {
-                continue;
-            }
+        if (isset($_POST['simple_seo_title'])) {
+            $values[self::META_TITLE] = sanitize_text_field(wp_unslash($_POST['simple_seo_title']));
+        }
 
-            $value = trim((string) call_user_func($spec[1], wp_unslash($_POST[$field])));
+        if (isset($_POST['simple_seo_description'])) {
+            $values[self::META_DESCRIPTION] = sanitize_textarea_field(wp_unslash($_POST['simple_seo_description']));
+        }
+
+        foreach ($values as $meta_key => $value) {
+            $value = trim($value);
 
             if ($value === '') {
-                delete_post_meta($post_id, $spec[0]);
+                delete_post_meta($post_id, $meta_key);
             } else {
                 // The meta API expects slashed data.
-                update_post_meta($post_id, $spec[0], wp_slash($value));
+                update_post_meta($post_id, $meta_key, wp_slash($value));
             }
         }
     }
@@ -322,8 +323,12 @@ final class Simple_SEO_Meta {
             if ($tag[2] === '') {
                 continue;
             }
-            $content = in_array($tag[1], $url_keys, true) ? esc_url($tag[2]) : esc_attr($tag[2]);
-            printf('<meta %s="%s" content="%s">' . "\n", $tag[0], esc_attr($tag[1]), $content);
+
+            if (in_array($tag[1], $url_keys, true)) {
+                printf('<meta %s="%s" content="%s">' . "\n", esc_attr($tag[0]), esc_attr($tag[1]), esc_url($tag[2]));
+            } else {
+                printf('<meta %s="%s" content="%s">' . "\n", esc_attr($tag[0]), esc_attr($tag[1]), esc_attr($tag[2]));
+            }
         }
     }
 
